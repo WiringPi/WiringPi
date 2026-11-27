@@ -1,3 +1,3 @@
-#define VERSION "3.20"
+#define VERSION "3.21"
 #define VERSION_MAJOR 3
-#define VERSION_MINOR 20
+#define VERSION_MINOR 21
