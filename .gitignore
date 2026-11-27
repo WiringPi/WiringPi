@@ -2,6 +2,8 @@
 *.so
 lib*.so.*
 *~
-debian-template/wiringPi
-debian-template/wiringpi-*.deb
+debian-template/wiringPi/usr/
+debian-template/wiringPi/DEBIAN/control
+debian-template/wiringPi-*/
+debian-template/*.deb
 gpio/gpio
