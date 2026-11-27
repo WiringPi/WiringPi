@@ -15,7 +15,8 @@ if [ -n "$found" ]; then
     echo "  $f" >&2
   done
   echo "These files are used instead of this package. Remove them with" >&2
-  echo "'sudo ./build uninstall' in the WiringPi source directory, then 'sudo ldconfig'." >&2
+  echo "'sudo ./build uninstall' in the WiringPi source directory, then 'sudo ldconfig'" >&2
+  echo "and 'hash -r' (or open a new shell)." >&2
 fi
 
 exit 0

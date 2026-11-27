@@ -77,6 +77,8 @@ if [ x$1 = "xuninstall" ]; then
   echo -n "DevLib:   " ; $sudo make uninstall
   cd ../gpio
   echo -n "gpio:     " ; $sudo make uninstall
+  echo
+  echo "NOTE: Run 'hash -r' or open a new shell, so the shell no longer uses the removed gpio."
   exit
 fi
 
@@ -202,4 +204,7 @@ echo "  to your compile line(s) To use the Gertboard, MaxDetect, etc."
 echo "  code (the devLib), you need to also add:"
 echo "    -lwiringPiDev"
 echo "  to your compile line(s)."
+echo ""
+echo "NOTE: Run 'hash -r' or open a new shell, so the shell finds the new gpio"
+echo "  in /usr/local/bin."
 echo ""
