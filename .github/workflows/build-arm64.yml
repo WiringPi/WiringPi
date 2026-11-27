@@ -78,7 +78,7 @@ jobs:
           echo "ARCH=$ARCH"
 
           cd debian-template/wiringPi
-          envsubst < control_template > DEBIAN/control
+          envsubst < ../control_template > DEBIAN/control
           rm -rf usr
 
           cd "$here/wiringPi"
