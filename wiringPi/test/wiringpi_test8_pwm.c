@@ -117,7 +117,7 @@ int main (int argc, char *argv[]) {
 
     if (!piRP1Model()) {
       pwmSetMode(PWM_MODE_BAL);
-      pwmc  = 2000;
+      pwmc  = 1456;   // Pi 4 max divisor (54 MHz), 6.6 kHz also ok for Pi 1 ISR counting
       pwmr  = 1024;
       pwm   =  512;
       duty_fact = (double)pwm/(double)pwmr;

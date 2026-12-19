@@ -95,7 +95,7 @@ int main (void) {
       case PI_MODEL_CM3P:
       case PI_MODEL_ZERO_2W:
       case PI_MODEL_CM0:
-        MaxFreq = 50.0;
+        MaxFreq = 30.0; // 48 kHz -> ~70% CPU, Debian loses edges
         printf("Pi3/BCM2837 detected, will skip tests with frequency above %g kHz\n", MaxFreq);
         break;
       case PI_MODEL_4B:
