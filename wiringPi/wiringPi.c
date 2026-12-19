@@ -1544,6 +1544,12 @@ enum WPIPinAlt getPinModeAlt(int pin) {
  *********************************************************************************
  */
 
+// RP1: range/duty are buffered, apply them (like kernel pwm-rp1)
+static void rp1PwmUpdate (void)
+{
+  pwm[RP1_PWM0_GLOBAL_CTRL] = pwm[RP1_PWM0_GLOBAL_CTRL] | RP1_PWM_CTRL_SETUPDATE;
+}
+
 void pwmSetMode (int mode)
 {
   if ((wiringPiMode == WPI_MODE_PINS) || (wiringPiMode == WPI_MODE_PHYS) || (wiringPiMode == WPI_MODE_GPIO))
@@ -1599,6 +1605,7 @@ void pwmSetRange (unsigned int range) {
         }
         *(pwm + RP1_PWM0_CHAN_RANGE(channel)) = range;
       }
+      rp1PwmUpdate();
 
       if (wiringPiDebug) {
         printf("PWM range: %u. Current registers[ch. 0-3]: 0x%08X, 0x%08X, 0x%08X, 0x%08X\n", range,
@@ -1662,6 +1669,7 @@ void pwmSetChannelRange (unsigned int channel, unsigned int range) {
         *(pwm + RP1_PWM0_CHAN_CTRL(channel)) = ctrl & ~RP1_PWM_CTRL_BIND;
       }
       *(pwm + RP1_PWM0_CHAN_RANGE(channel)) = range;
+      rp1PwmUpdate();
 
       if (wiringPiDebug) {
         printf("PWM range: %u for channel %u. Current register: 0x%08X\n", range, channel, *(pwm + RP1_PWM0_CHAN_RANGE(channel)));
@@ -2660,6 +2668,7 @@ void pwmWrite (int pin, int value)
       if (channel<RP1_PWM0_CHANNELS) {
         unsigned int addr = RP1_PWM0_CHAN_DUTY(channel);
         pwm[addr] = value;
+        rp1PwmUpdate();
         readback = pwm[addr];
       } else {
         fprintf(stderr, "pwmWrite: invalid channel at GPIO pin %d \n", pin);
