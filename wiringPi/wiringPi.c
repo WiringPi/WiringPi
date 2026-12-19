@@ -1791,6 +1791,9 @@ void pwmSetClock (int divisor)
     //calculate value for OSC 54MHz -> 19.2MHz
     // Pi 4 max divisor is 1456, Pi0-3 is 4095 (0xFFF)
     divisor = (OSC_FREQ_BCM2711*divisor)/OSC_FREQ_DEFAULT;
+    if (divisor > PWMCLK_DIVI_MAX) {
+      divisor = PWMCLK_DIVI_MAX;   // clamp after scaling, else overflow into password byte
+    }
   }
   if (divisor < 1) {
     divisor = 1;
@@ -1819,7 +1822,7 @@ void pwmSetClock (int divisor)
     while ((*(clk + PWMCLK_CNTL) & 0x80) != 0)	// Wait for clock to be !BUSY
       delayMicroseconds (1) ;
 
-    *(clk + PWMCLK_DIV)  = BCM_PASSWORD | (divisor << 12) ;
+    *(clk + PWMCLK_DIV)  = BCM_PASSWORD | ((divisor & PWMCLK_DIVI_MAX) << 12) ;
 
     *(clk + PWMCLK_CNTL) = BCM_PASSWORD | 0x11 ;	// Start PWM clock
     *(pwm + PWM_CONTROL) = pwm_control ;		// restore PWM_CONTROL
