@@ -5,6 +5,8 @@
 #define TRIGGER_PIN  0  // BCM 17
 #define LISTENER_PIN 1  // BCM 18
 #define ANOTHER_LISTENER_PIN 26  // BCM 12
+// debounce 1 ms: kernel reports the edge up to 2 jiffies later (20 ms at HZ=100)
+#define EDGE_WAIT_MS 50
 
 struct counters {
   int32_t *primary;
@@ -72,11 +74,11 @@ TEST_F(ISRRestart2, RestartISR2) {
   EXPECT_EQ(count, 0);
   EXPECT_EQ(count2, 0);
   digitalWrite(TRIGGER_PIN, HIGH);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1);
   EXPECT_EQ(count2, 1);
   digitalWrite(TRIGGER_PIN, LOW);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1);
   EXPECT_EQ(count2, 1);
 
@@ -84,7 +86,7 @@ TEST_F(ISRRestart2, RestartISR2) {
   EXPECT_EQ(wiringPiISRStop(LISTENER_PIN), 0);
   delay(100);
   digitalWrite(TRIGGER_PIN, HIGH);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1);
   EXPECT_EQ(count2, 1);
   EXPECT_EQ(count3, 0);
@@ -96,13 +98,13 @@ TEST_F(ISRRestart2, RestartISR2) {
             0);
   delay(100);
   digitalWrite(TRIGGER_PIN, HIGH);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1);
   EXPECT_EQ(count2, 1);
   EXPECT_EQ(count3, 0);
 
   digitalWrite(TRIGGER_PIN, LOW);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 2);
   EXPECT_EQ(count2, 1);
   EXPECT_EQ(count3, -1);

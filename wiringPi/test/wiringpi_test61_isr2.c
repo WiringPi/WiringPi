@@ -174,8 +174,9 @@ double DurationTime(int Enge, int OUTpin, int IRQpin, int bounce) {
     printf("IRQ detection time %.1f msec", fTime/1000.0);
   }
   if (bounce>=0) {
-    // bounce time + 7ms (addtional bounce time) + 100 us (basic time)
-    CheckBetween("IRQ detection time with bounce [us]", fTime, 0, bounce*1000+ (bounce>0 ? 7000*bounce_acc : 0)+(100*bounce_acc));
+    // bounce time + 7ms (additional bounce time, at least x2: kernel debounce runs on jiffies) + 100 us (basic time)
+    float bounce_slack = bounce_acc < 2.0f ? 2.0f : bounce_acc;
+    CheckBetween("IRQ detection time with bounce [us]", fTime, 0, bounce*1000+ (bounce>0 ? 7000*bounce_slack : 0)+(100*bounce_acc));
   } else {
     CheckBetween("IRQ detection time [us]", fTime, 0, 100*bounce_acc);
   }
@@ -223,7 +224,10 @@ int main (void) {
       accuracy = 0.02;
       bounce_acc = 2.7;
       break;
+    case PI_MODEL_2:      // 32-bit kernel, HZ=100
     case PI_MODEL_3B:
+    case PI_MODEL_CM3:
+    case PI_MODEL_CM3P:
     case PI_MODEL_3AP:
     case PI_MODEL_3BP:
     case PI_MODEL_ZERO_2W:

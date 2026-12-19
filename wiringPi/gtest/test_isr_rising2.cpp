@@ -5,6 +5,8 @@
 #define TRIGGER_PIN  0  // BCM 17
 #define LISTENER_PIN 1  // BCM 18
 #define ANOTHER_LISTENER_PIN 26  // BCM 12
+// debounce 1 ms: kernel reports the edge up to 2 jiffies later (20 ms at HZ=100)
+#define EDGE_WAIT_MS 50
 
 struct counters {
   uint32_t *primary;
@@ -72,32 +74,32 @@ TEST_F(ISRRising2, Fundamental) {
   EXPECT_EQ(count, 0u);
   EXPECT_EQ(count2, 0u);
   digitalWrite(TRIGGER_PIN, HIGH);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1u);
   EXPECT_EQ(count2, 1u);
   digitalWrite(TRIGGER_PIN, LOW);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1u);
   EXPECT_EQ(count2, 1u);
 }
 
 TEST_F(ISRRising2, ThreeTriggers) {
   digitalWrite(TRIGGER_PIN, HIGH);
-  delay(10);
+  delay(EDGE_WAIT_MS);
   count = 0;
   for (int i = 0; i < 6; ++i) {
     digitalWrite(TRIGGER_PIN, i % 2);
-    delay(20);
+    delay(EDGE_WAIT_MS);
   }
   EXPECT_EQ(count, 3u);
 }
 
 TEST_F(ISRRising2, Debounce) {
-  delay(20);
+  delay(EDGE_WAIT_MS);
   for (int i = 0; i < 7; ++i) {
     digitalWrite(TRIGGER_PIN, (i + 1) % 2);
   }
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1u);
 }
 
@@ -116,20 +118,20 @@ TEST_F(ISRRising2, ISRInitConflict) {
   EXPECT_EQ(count, 0u);
   EXPECT_EQ(count2, 0u);
   digitalWrite(TRIGGER_PIN, HIGH);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1u);
   EXPECT_EQ(count2, 1u);
   digitalWrite(TRIGGER_PIN, LOW);
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1u);
   EXPECT_EQ(count2, 1u);
 
-  delay(20);
+  delay(EDGE_WAIT_MS);
   count = 0;
   for (int i = 0; i < 7; ++i) {
     delay(1);
     digitalWrite(TRIGGER_PIN, (i + 1) % 2);
   }
-  delay(20);
+  delay(EDGE_WAIT_MS);
   EXPECT_EQ(count, 1u);
 }
