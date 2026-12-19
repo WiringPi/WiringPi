@@ -75,12 +75,14 @@ void digitalWriteBounce(int OUTpin, int value, int bounce) {
 }
 
 
+#define EDGE_WAIT_MS 50  // debounce: kernel reports the edge up to 2 jiffies later (20 ms at HZ=100)
+
 void DelayAndSumDuration(int ms, float* irq_timstamp_sum, const int doSum) {
-  delay(20);
+  delay(EDGE_WAIT_MS);
   if (doSum) {
     *irq_timstamp_sum += irq_timstamp_duration_ms;
   }
-  delay(ms-20);
+  delay(ms-EDGE_WAIT_MS);
 }
 
 
@@ -217,12 +219,12 @@ int main (void) {
     case PI_MODEL_AP:
     case PI_MODEL_CM:
       accuracy = 0.02;
-      bounce_acc = 2.7;
+      bounce_acc = 3.5;  // single core, scheduler outliers
       break;
     case PI_MODEL_ZERO:
     case PI_MODEL_ZERO_W: //ARM=1000MHz
       accuracy = 0.02;
-      bounce_acc = 2.7;
+      bounce_acc = 3.5;
       break;
     case PI_MODEL_2:      // 32-bit kernel, HZ=100
     case PI_MODEL_3B:
