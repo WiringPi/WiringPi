@@ -939,7 +939,9 @@ static void doVersion (char *argv [])
     }
   }
 
+  errno = 0;
   int bGlobalAccess = wiringPiGlobalMemoryAccess();		// User level GPIO is GO
+  int errGlobal = errno;					// #463 cause if bGlobalAccess==0
   switch(bGlobalAccess) {
     case 0:
         printf ("  * Does not support basic user-level GPIO access via memory.\n") ;
@@ -955,7 +957,12 @@ static void doVersion (char *argv [])
         printf ("  * Supports basic user-level GPIO access via /dev/gpiomem.\n") ;
   } else  {
         printf ("  * Does not support basic user-level GPIO access via /dev/gpiomem.\n") ;
-    if(0==bGlobalAccess) {
+  }
+  if (0==bGlobalAccess) {
+    if (EPERM==errGlobal) {	// /dev/mem open, but mmap denied (root does not help)
+        printf("  * Kernel denies access to I/O memory via /dev/mem (CONFIG_IO_STRICT_DEVMEM):\n") ;
+        printf("    add iomem=relaxed to the kernel command line or use /dev/gpiochip.\n") ;
+    } else if (!wiringPiUserLevelAccess()) {
         printf ("  * root or sudo may be required for direct GPIO access.\n") ;
     }
   }

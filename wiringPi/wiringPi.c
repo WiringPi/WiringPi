@@ -3750,11 +3750,13 @@ int wiringPiGlobalMemoryAccess(void)
   if ((fd = open (gpiomemGlobal, O_RDWR | O_SYNC | O_CLOEXEC)) >0) {
     int returnvalue = 1; // OK
 
+    int errMmap = 0;
     uint32_t * lgpio = (uint32_t *)mmap(0, MMAP_size, PROT_READ|PROT_WRITE, MAP_SHARED, fd, BaseAddr) ;
     if (lgpio == MAP_FAILED) {
       returnvalue = 0;
+      errMmap = errno;
       if (wiringPiDebug)
-        fprintf(stderr,"wiringPiGlobalMemoryAccess: mmap (GPIO 0x%X,0x%X) failed: %s\n", BaseAddr, MMAP_size, strerror (errno)) ;
+        fprintf(stderr,"wiringPiGlobalMemoryAccess: mmap (GPIO 0x%X,0x%X) failed: %s\n", BaseAddr, MMAP_size, strerror(errMmap)) ;
     } else {
       munmap(lgpio, MMAP_size);
       if (piRP1Model()) {
@@ -3774,10 +3776,34 @@ int wiringPiGlobalMemoryAccess(void)
     }
 
     close(fd);
+    if (0 == returnvalue) {
+      errno = errMmap;  // #463 EPERM: kernel denies mmap (CONFIG_IO_STRICT_DEVMEM)
+    }
     return returnvalue;
   }
-  return 0;  // Failed!
+  return 0;  // Failed! errno from open (EACCES: no root, ENOENT: no device)
 }
+
+/*
+ * mmapFailure: #463
+ *	Report a failed mmap during setup. If /dev/mem (or the RP1 PCIe resource)
+ *	could be opened but the kernel denies the mapping with EPERM, the cause is
+ *	CONFIG_IO_STRICT_DEVMEM (e.g. Debian stock kernel), not missing root rights.
+ *********************************************************************************
+ */
+
+static int mmapFailure(const char *what, int err)
+{
+  const char *hint = "" ;
+  if (EPERM == err && !usingGpioMem) {
+    hint =
+      "  The kernel denies access to I/O memory via /dev/mem (CONFIG_IO_STRICT_DEVMEM),\n"
+      "  running as root does not help. Either add iomem=relaxed to the kernel command line\n"
+      "  and reboot, or use wiringPiSetupGpioDevice() (/dev/gpiochip).\n" ;
+  }
+  return wiringPiFailure(WPI_ALMOST, "wiringPiSetup: mmap (%s) failed: %s\n%s", what, strerror(err), hint) ;
+}
+
 
 /*
  * wiringPiSetup:
@@ -3872,19 +3898,25 @@ int wiringPiSetup (void)
   usingGpioMem = false;
   if (gpiomemGlobal==NULL || (fd = open (gpiomemGlobal, O_RDWR | O_SYNC | O_CLOEXEC)) < 0)
   {
+    int errGlobal = (gpiomemGlobal==NULL) ? ENOENT : errno;   // #463 report both errors, not only the last one
     if (wiringPiDebug) {
-      printf ("wiringPi: no access to %s try %s\n", gpiomemGlobal, gpiomemModule) ;
+      printf("wiringPi: no access to %s (%s) try %s\n", gpiomemGlobal, strerror(errGlobal), gpiomemModule) ;
     }
     if (gpiomemModule && (fd = open (gpiomemModule, O_RDWR | O_SYNC | O_CLOEXEC) ) >= 0)	// We're using gpiomem
     {
       piGpioBase   = 0 ;
       usingGpioMem = true ;
     }
-    else
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: Unable to open %s or %s: %s.\n"
+    else {
+      int errModule = (gpiomemModule==NULL) ? ENOENT : errno;
+      return wiringPiFailure(WPI_ALMOST, "wiringPiSetup: Unable to open %s (%s) or %s (%s).\n"
 	"  Aborting your program because if it can not access the GPIO\n"
-	"  hardware then it most certianly won't work\n"
-	"  Try running with sudo?\n", gpiomemGlobal, gpiomemModule, strerror (errno)) ;
+	"  hardware then it most certainly won't work.\n"
+	"%s"
+	"  Alternative: wiringPiSetupGpioDevice() uses /dev/gpiochip (no root needed with proper permissions).\n",
+	gpiomemGlobal, strerror(errGlobal), gpiomemModule, strerror(errModule),
+	(EACCES==errGlobal || EPERM==errGlobal) ? "  Try running with sudo?\n" : "") ;
+    }
   }
   if (wiringPiDebug) {
     printf ("wiringPi: access to %s succeded %d\n", usingGpioMem ? gpiomemModule : gpiomemGlobal, fd) ;
@@ -3906,31 +3938,31 @@ int wiringPiSetup (void)
     base = NULL;
     gpio = (uint32_t *)mmap(0, BLOCK_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, GPIO_BASE) ;
     if (gpio == MAP_FAILED)
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: mmap (GPIO) failed: %s\n", strerror (errno)) ;
+      return mmapFailure("GPIO", errno) ;
 
   //	PWM
 
     pwm = (uint32_t *)mmap(0, BLOCK_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, GPIO_PWM) ;
     if (pwm == MAP_FAILED)
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: mmap (PWM) failed: %s\n", strerror (errno)) ;
+      return mmapFailure("PWM", errno) ;
 
   //	Clock control (needed for PWM)
 
     clk = (uint32_t *)mmap(0, BLOCK_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, GPIO_CLOCK_ADR) ;
     if (clk == MAP_FAILED)
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: mmap (CLOCK) failed: %s\n", strerror (errno)) ;
+      return mmapFailure("CLOCK", errno) ;
 
   //	The drive pads
 
     pads = (uint32_t *)mmap(0, BLOCK_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, GPIO_PADS) ;
     if (pads == MAP_FAILED)
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: mmap (PADS) failed: %s\n", strerror (errno)) ;
+      return mmapFailure("PADS", errno) ;
 
   //	The system timer
 
     timer = (uint32_t *)mmap(0, BLOCK_SIZE, PROT_READ|PROT_WRITE, MAP_SHARED, fd, GPIO_TIMER) ;
     if (timer == MAP_FAILED)
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: mmap (TIMER) failed: %s\n", strerror (errno)) ;
+      return mmapFailure("TIMER", errno) ;
 
   // Set the timer to free-running, 1MHz.
   //	0xF9 is 249, the timer divide is base clock / (divide+1)
@@ -3961,7 +3993,7 @@ int wiringPiSetup (void)
     //map hole RP1 memory block from beginning,
     base = (unsigned int *)mmap(0, MMAP_size, PROT_READ|PROT_WRITE, MAP_SHARED, fd, 0x00000000) ;
     if (base == MAP_FAILED)
-      return wiringPiFailure (WPI_ALMOST, "wiringPiSetup: mmap failed: %s\n", strerror (errno)) ;
+      return mmapFailure("RP1", errno) ;
     if (usingGpioMem) {
       gpio = base;              // RP1 start adress of map memory for gpio (same as module memory)
       pwm = NULL;               // outside of mapped memory, PWM not available from none root

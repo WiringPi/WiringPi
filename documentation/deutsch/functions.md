@@ -173,6 +173,22 @@ wiringPiSetupPinType(WPI_PIN_BCM);
 
 WiringPi versucht zunächst das Gerät mit vollem Zugriff – bei den klassischen BCM-Pi-Modellen `/dev/mem`, beim RP1 (Pi 5) die PCIe-`resource1`-Datei der RP1-Southbridge (siehe `wiringPiGlobalMemoryAccess()` weiter unten) – das jeweils root oder `CAP_SYS_RAWIO` erfordert. Schlägt das fehl, wird auf `/dev/gpiomem` (BCM) bzw. `/dev/gpiomem0` (RP1/Pi 5) zurückgefallen; das gewährt nur Zugriff auf den GPIO-Bereich, PWM- und GPIO-Clock-Funktionen sind dann nicht verfügbar. Selbst wenn `/dev/mem` als root geöffnet werden konnte, kann ein einzelner `mmap()`-Aufruf für einen bestimmten Registerbereich vom Kernel dennoch verweigert werden (z. B. durch `CONFIG_STRICT_DEVMEM`), während andere Bereiche erfolgreich gemappt werden. Bei den klassischen BCM-Pi-Modellen (1–4) werden PWM- und Clock-Register daher unabhängig vom GPIO-Bereich gemappt: Schlägt eines davon fehl, bricht WiringPi *nicht* ab, sondern fällt auf reinen GPIO-Betrieb zurück – die betroffenen PWM-/Clock-Funktionen ignorieren sich dann mit einer Warnung auf stderr, statt abzustürzen. Auf dem RP1 (Pi 5) teilen sich GPIO/PWM/Clock ein gemeinsames Mapping, ein Fehlschlag dort ist daher fatal und bricht das Setup ab. Mit `wiringPiGlobalMemoryAccess()` lässt sich vorab prüfen, welche Zugriffsebene verfügbar ist.
 
+**Debian und andere Distributionen mit Standardkernel (#463):**
+
+Der Debian-Kernel ist mit `CONFIG_STRICT_DEVMEM` und `CONFIG_IO_STRICT_DEVMEM` gebaut und hat kein `/dev/gpiomem`. Bei den klassischen BCM-Pi-Modellen (1–4, Zero, Zero 2) lässt sich `/dev/mem` als root zwar öffnen, der Kernel verweigert aber das `mmap()` der GPIO-Register (`EPERM`), weil der Treiber `pinctrl-bcm2835` den Bereich belegt. root hilft hier nicht. `wiringPiSetup()`, `wiringPiSetupGpio()`, `wiringPiSetupPhys()` und `wiringPiSetupPinType()` brechen dann ab mit:
+
+```
+wiringPiSetup: mmap (GPIO) failed: Operation not permitted
+  The kernel denies access to I/O memory via /dev/mem (CONFIG_IO_STRICT_DEVMEM), ...
+```
+
+Zwei Auswege:
+
+- `iomem=relaxed` in die Kernel-Kommandozeile aufnehmen. Unter Debian `cmdline.txt` nicht direkt ändern (das Paket `raspi-firmware` überschreibt sie), sondern in `/etc/default/raspi-extra-cmdline` eintragen, `sudo update-initramfs -u` ausführen und neu starten.
+- `wiringPiSetupGpioDevice()` verwenden (GPIO-Character-Device `/dev/gpiochip*`). Das geht ohne `iomem=relaxed` und ohne root, wenn der Benutzer auf `/dev/gpiochip*` zugreifen darf, z. B. mit der udev-Regel `SUBSYSTEM=="gpio", KERNEL=="gpiochip*", GROUP="gpio", MODE="0660"`. PWM, GPIO-Clock und Pad-Drive sind so nicht verfügbar.
+
+Der Pi 5 (RP1) ist nicht betroffen, dort mappt WiringPi die PCIe-Ressource des RP1. Unter Debian sind I2C (`modprobe i2c-dev`), SPI und UART im Device Tree standardmäßig nicht aktiv (je nach Board).
+
 ### wiringPiGlobalMemoryAccess
 
 Prüft unabhängig von `wiringPiSetup()`, welche Stufe des speichergemappten Hardware-Zugriffs verfügbar ist – ein Fallback auf `/dev/gpiomem`/`/dev/gpiomem0` findet dabei *nicht* statt. Nützlich, um Zugriffsprobleme (z. B. fehlendes root/`CAP_SYS_RAWIO`, oder eine `CONFIG_STRICT_DEVMEM`-Einschränkung des Kernels für einen bestimmten Registerbereich) vor dem Aufruf einer der Setup-Funktionen zu diagnostizieren.

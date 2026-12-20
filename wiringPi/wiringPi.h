@@ -242,7 +242,7 @@ enum WPIPinType {
 };
 
 extern void wiringPiVersion (int *major, int *minor) ;
-extern int  wiringPiGlobalMemoryAccess(void);                 //Interface V3.3
+extern int  wiringPiGlobalMemoryAccess(void);                 //Interface V3.3, on 0 errno: EACCES/ENOENT open, EPERM mmap denied by kernel (V3.22)
 extern int  wiringPiUserLevelAccess (void) ;
 extern int  wiringPiSetup       (void) ;
 extern int  wiringPiSetupSys    (void) ;
